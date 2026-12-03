@@ -1,36 +1,49 @@
-// Final-boss name entry for "Name the Final Boss".
-//
-// The program writes a single short boss name to
-// $MAKEFUN_OUTPUT_DIR/entry.txt — plain UTF-8, no trailing newline.
-// The name is a fixed constant, so every run produces identical bytes.
-
-import { mkdirSync, writeFileSync, chmodSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Resolve paths from this module's location, never from process.cwd().
-const here = dirname(fileURLToPath(import.meta.url));
-void here;
+// The final boss's name: two words, spoken as one title.
+// Cinder — what is left after the fire. Maw — what swallows the rest.
+const BOSS_NAME = "Cinder Maw";
 
-const BOSS_NAME = "Veska, the Unwritten End";
-
-// The gate wants 1-250 characters of non-whitespace text.
-if (BOSS_NAME.length < 1 || BOSS_NAME.length > 250 || !BOSS_NAME.trim()) {
-  throw new Error("boss name is outside the 1-250 character gate");
+// Check the name against the gate before anything is written:
+// UTF-8 text, 1 to 60 characters, not only whitespace, one to three words.
+function checkName(name: string): void {
+  const length = [...name].length;
+  if (length < 1 || length > 60) {
+    throw new Error(`boss name is ${length} characters, outside 1-60`);
+  }
+  if (name.trim().length === 0) {
+    throw new Error("boss name is only whitespace");
+  }
+  const words = name.trim().split(/\s+/).length;
+  if (words < 1 || words > 3) {
+    throw new Error(`boss name has ${words} words, outside 1-3`);
+  }
 }
+
+checkName(BOSS_NAME);
+
+// Resolve paths from this file's own location, never from the
+// process working directory.
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR;
 if (!outDir) {
-  throw new Error("MAKEFUN_OUTPUT_DIR is not set");
+  throw new Error(
+    `MAKEFUN_OUTPUT_DIR is not set (running from ${scriptDir})`,
+  );
 }
 
 mkdirSync(outDir, { recursive: true });
 
-const outFile = join(outDir, "entry.txt");
-writeFileSync(outFile, BOSS_NAME, "utf8");
+const entryPath = join(outDir, "entry.txt");
+writeFileSync(entryPath, BOSS_NAME, "utf8");
 
+// Only the output file gets a mode change, and a failure to chmod
+// must never fail the run, so it is wrapped.
 try {
-  chmodSync(outFile, 0o644);
+  chmodSync(entryPath, 0o644);
 } catch {
-  // File permissions are best-effort; the file is already written.
+  // Leave the file as written.
 }
